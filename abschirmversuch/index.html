@@ -225,10 +225,10 @@
     </div>
     <label for="cX">Start der ersten Passage bei x =</label>
     <input id="cX" value="-30" inputmode="decimal">
-    <label for="cPause">BLE-Pause nach jeder Passage in s, zufällig zwischen min und max (Segmentende V2: &gt; 20 s Stille; zufällig gegen «AI Auto-Sense» des TCR)</label>
+    <label for="cPause">BLE-Pause nach jeder Passage in s, zufällig zwischen min und max; 0 = keine BLE-Pause (Auswertung aus den Rohdaten der SD-Karte)</label>
     <div class="row" style="flex-wrap:nowrap">
-      <input id="cPause" value="25" inputmode="decimal">
-      <input id="cPauseMax" value="60" inputmode="decimal">
+      <input id="cPause" value="0" inputmode="decimal">
+      <input id="cPauseMax" value="0" inputmode="decimal">
     </div>
     <div style="height:10px"></div>
     <button id="reset" style="width:100%">Neuer Versuch (löscht die Marken)</button>
@@ -241,7 +241,7 @@
 <script>
 "use strict";
 // ------------------------------------------------------------ Zustand
-const KEY = "abschirm_marken_v1";
+const KEY = "abschirm_marken_v2";
 let S = load();
 if (!S || !["pass", "done"].includes(S.phase)) S = fresh();
 
@@ -258,8 +258,8 @@ function readCfg() {
            len: num(document.getElementById("cLen").value) || 30,
            v: num(document.getElementById("cV").value) || 1.0,
            x0: num(document.getElementById("cX").value) || -30,
-           pause: isNaN(pz) ? 25 : pz,
-           pauseMax: isNaN(pzx) ? (isNaN(pz) ? 25 : pz) : Math.max(pzx, isNaN(pz) ? 25 : pz) };
+           pause: isNaN(pz) ? 0 : pz,
+           pauseMax: isNaN(pzx) ? (isNaN(pz) ? 0 : pz) : Math.max(pzx, isNaN(pz) ? 0 : pz) };
 }
 function load() { try { const t = localStorage.getItem(KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -280,6 +280,7 @@ function drawPause() {           // zufaellige Pause in ganzen Sekunden zwischen
 }
 function pauseState() {
   if (S.phase !== "pass" || S.cur || !S.passes.length) return null;
+  if (!(S.cfg.pauseMax > 0)) return null;           // BLE-Pause ausgeschaltet
   const p = S.passes[S.passes.length - 1];
   if (p.tAus == null) return { p, step: "aus" };
   if (p.tAn == null && nextLine()) return { p, step: Date.now() - p.tAus < pauseMs(p) ? "warten" : "an" };
@@ -418,7 +419,7 @@ function render(flash) {
       phase = "Bereit"; showPass(S.passes.length + 1, L.y, dir, L.rep);
       cls = "s-start"; txt = "Start P" + pad(S.passes.length + 1); sub = "x = " + xlab(S.side) + ", y = " + ylab(L.y) + " m";
       const last = S.passes[S.passes.length - 1];
-      hint = last ? (last.y !== L.y ? "NEUE LINIE: auf y = " + ylab(L.y) + " m wechseln (x = " + (S.side > 0 ? "+" : "−") + S.cfg.len / 2 + " m). " : "Am Linienende x = " + (S.side > 0 ? "+" : "−") + S.cfg.len / 2 + " m. ") + "Geräte senden wieder? Dann Start."
+      hint = last ? (last.y !== L.y ? "NEUE LINIE: auf y = " + ylab(L.y) + " m wechseln (x = " + (S.side > 0 ? "+" : "−") + S.cfg.len / 2 + " m). " : "Am Linienende x = " + (S.side > 0 ? "+" : "−") + S.cfg.len / 2 + " m. ") + (S.cfg.pauseMax > 0 ? "Geräte senden wieder? Dann Start." : "Vor dem Start unregelmässig 10–40 s ausserhalb der Radarkeule warten (TCR), Geräte bleiben an.")
                   : "Am Linienende x = " + (S.side > 0 ? "+" : "−") + S.cfg.len / 2 + " m, y = " + ylab(L.y) + " m stehen. Uhren A/R gestellt, Handy-Uhr mit Laptop verglichen, S1/S2 gemessen? Alle Geräte BLE an, nRF-Advertiser läuft? Tragort: Pixel links, iPhone rechts, Garmin linkes Handgelenk.";
     } else {
       phase = "Alle Passagen fertig"; txt = "Versuch beenden"; sub = "Danach Sniffer stoppen";
@@ -581,7 +582,7 @@ $("reset").addEventListener("click", () => {
 (function () {
   const c = S.cfg;
   $("cName").value = c.name; $("cLines").value = c.lines.join(", "); $("cLen").value = c.len;
-  $("cV").value = c.v; $("cX").value = (c.x0 > 0 ? "+" : "") + c.x0; $("cPause").value = c.pause === undefined ? 25 : c.pause; $("cPauseMax").value = c.pauseMax === undefined ? $("cPause").value : c.pauseMax;
+  $("cV").value = c.v; $("cX").value = (c.x0 > 0 ? "+" : "") + c.x0; $("cPause").value = c.pause === undefined ? 0 : c.pause; $("cPauseMax").value = c.pauseMax === undefined ? $("cPause").value : c.pauseMax;
 })();
 
 // ============================================================ Karte (swisstopo WMTS, Web-Mercator)
